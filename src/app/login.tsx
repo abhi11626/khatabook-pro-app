@@ -1,0 +1,11 @@
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
+import { supabase } from '../lib/supabase';
+import { useRoleStore } from '../state/role';
+export default function LoginScreen() {
+  const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  const signIn = async () => { setBusy(true); setError(''); const result = await supabase.auth.signInWithPassword({ email: email.trim(), password }); if (result.error) { setError(result.error.message); setBusy(false); return; } const user = result.data.user; if (!user) { setError('No user returned.'); setBusy(false); return; } const profile = await supabase.from('users').select('id,name,badge_label,role').eq('id', user.id).single(); if (profile.error || !profile.data) { setError(profile.error?.message ?? 'User profile not found.'); setBusy(false); return; } await useRoleStore.getState().setProfile(profile.data); router.replace('/(tabs)'); setBusy(false); };
+  return <View style={styles.page}><Text style={styles.title}>KhataBook Pro</Text><Text style={styles.subtitle}>Sign in to sync your family ledger</Text><TextInput autoCapitalize="none" keyboardType="email-address" placeholder="Email" value={email} onChangeText={setEmail} style={styles.input} /><TextInput secureTextEntry placeholder="Password" value={password} onChangeText={setPassword} style={styles.input} />{error ? <Text style={styles.error}>{error}</Text> : null}<Pressable disabled={busy} style={styles.button} onPress={signIn}>{busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Sign In</Text>}</Pressable></View>;
+}
+const styles = StyleSheet.create({ page: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: '#F8FAFC' }, title: { fontSize: 30, fontWeight: '800', color: '#1E3A8A' }, subtitle: { marginTop: 8, marginBottom: 28, color: '#64748B' }, input: { backgroundColor: '#FFF', borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 10, padding: 14, marginBottom: 12 }, button: { backgroundColor: '#1E3A8A', borderRadius: 10, padding: 15, alignItems: 'center' }, buttonText: { color: '#FFF', fontWeight: '800' }, error: { color: '#B91C1C', marginBottom: 12 } });

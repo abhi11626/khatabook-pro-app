@@ -4,8 +4,11 @@ import { QuickAddButton } from "../../components/QuickAddButton";
 import { WorkspaceHeader } from "../../components/WorkspaceHeader";
 import { WORKSPACES } from "../../constants/workspaces";
 import { getTransactions } from "../../db/queries/transactions";
+import { getLocalToday } from '../../utils/date';
+import { useDataStore } from '../../state/data';
 export default function HouseScreen() {
-  const date = new Date().toISOString().slice(0, 10);
+  const date = getLocalToday();
+  const dataVersion = useDataStore((state) => state.dataVersion); void dataVersion;
   return (
     <View style={styles.page}>
       <WorkspaceHeader
@@ -21,7 +24,7 @@ export default function HouseScreen() {
           transactions={getTransactions("house_main", date)}
         />
       </ScrollView>
-      <QuickAddButton />
+      <QuickAddButton entryDate={date} />
     </View>
   );
 }

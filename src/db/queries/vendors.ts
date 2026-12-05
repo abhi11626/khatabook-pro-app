@@ -3,6 +3,7 @@ import { db } from '../client';
 import { assertAdminRole } from '../roleGuard';
 import type { UserRole } from '../../state/role';
 import type { WorkspaceId } from '../../constants/workspaces';
+import { bumpDataVersion } from '../../state/data';
 
 export type VendorShopId = 'shop_vastralaya' | 'shop_sarees' | 'both';
 export type VendorLedgerType = 'purchase' | 'payment';
@@ -26,12 +27,12 @@ export function getVendor(vendorId: string): Vendor | null {
 
 export function createVendor(input: { shopId: VendorShopId; name: string; phone?: string; openingDue: number; role: UserRole }): string {
   assertAdminRole(input.role); const id = randomUUID(); const { by, role, now } = audit(input.role);
-  db.runSync(`INSERT INTO vendors (id, shop_id, name, phone, opening_due, created_by, created_by_role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, input.shopId, input.name.trim(), input.phone?.trim() || null, input.openingDue, by, role, now, now); return id;
+  db.runSync(`INSERT INTO vendors (id, shop_id, name, phone, opening_due, created_by, created_by_role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, input.shopId, input.name.trim(), input.phone?.trim() || null, input.openingDue, by, role, now, now); bumpDataVersion(); return id;
 }
 
 export function addVendorLedger(input: { vendorId: string; shopId: WorkspaceId; entryType: VendorLedgerType; amount: number; paymentMode?: 'cash' | 'online'; billPhotoUri?: string; note?: string; entryDate: string; role: UserRole }): void {
   const { by, role, now } = audit(input.role);
-  db.runSync(`INSERT INTO vendor_ledger (id, vendor_id, shop_id, entry_type, amount, payment_mode, bill_photo_uri, note, entry_date, created_by, created_by_role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, randomUUID(), input.vendorId, input.shopId, input.entryType, input.amount, input.paymentMode ?? null, input.billPhotoUri ?? null, input.note?.trim() || null, input.entryDate, by, role, now, now);
+  db.runSync(`INSERT INTO vendor_ledger (id, vendor_id, shop_id, entry_type, amount, payment_mode, bill_photo_uri, note, entry_date, created_by, created_by_role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, randomUUID(), input.vendorId, input.shopId, input.entryType, input.amount, input.paymentMode ?? null, input.billPhotoUri ?? null, input.note?.trim() || null, input.entryDate, by, role, now, now); bumpDataVersion();
 }
 
 export function getVendorPassbook(vendorId: string, from: string, to: string): VendorLedgerEntry[] {

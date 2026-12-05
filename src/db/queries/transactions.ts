@@ -2,6 +2,8 @@ import { randomUUID } from 'expo-crypto';
 import { db } from '../client';
 import type { UserRole } from '../../state/role';
 import type { WorkspaceId } from '../../constants/workspaces';
+import { getLocalToday } from '../../utils/date';
+import { bumpDataVersion } from '../../state/data';
 
 export type TransactionType = 'earning' | 'expense';
 export type PaymentMode = 'cash' | 'online';
@@ -15,7 +17,7 @@ export interface NewTransaction {
   categoryTag?: string; note?: string; entryDate: string; createdByRole: UserRole;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = getLocalToday;
 
 export function addTransaction(input: NewTransaction): void {
   const now = new Date().toISOString();
@@ -26,6 +28,7 @@ export function addTransaction(input: NewTransaction): void {
     input.categoryTag ?? null, input.note?.trim() || null, input.entryDate, input.createdByRole === 'admin' ? 'Me' : 'FM',
     input.createdByRole, now, now,
   );
+  bumpDataVersion();
 }
 
 export function getTransactions(workspaceId?: WorkspaceId, entryDate = today()): Transaction[] {
