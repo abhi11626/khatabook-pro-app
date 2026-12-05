@@ -4,6 +4,7 @@ import { assertAdminRole } from '../roleGuard';
 import type { UserRole } from '../../state/role';
 import type { WorkspaceId } from '../../constants/workspaces';
 import { bumpDataVersion } from '../../state/data';
+import { isFutureDate } from '../../utils/date';
 
 export type VendorShopId = 'shop_vastralaya' | 'shop_sarees' | 'both';
 export type VendorLedgerType = 'purchase' | 'payment';
@@ -31,6 +32,7 @@ export function createVendor(input: { shopId: VendorShopId; name: string; phone?
 }
 
 export function addVendorLedger(input: { vendorId: string; shopId: WorkspaceId; entryType: VendorLedgerType; amount: number; paymentMode?: 'cash' | 'online'; billPhotoUri?: string; note?: string; entryDate: string; role: UserRole }): void {
+  if (isFutureDate(input.entryDate)) throw new Error('Future-dated entries are not allowed.');
   const { by, role, now } = audit(input.role);
   db.runSync(`INSERT INTO vendor_ledger (id, vendor_id, shop_id, entry_type, amount, payment_mode, bill_photo_uri, note, entry_date, created_by, created_by_role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, randomUUID(), input.vendorId, input.shopId, input.entryType, input.amount, input.paymentMode ?? null, input.billPhotoUri ?? null, input.note?.trim() || null, input.entryDate, by, role, now, now); bumpDataVersion();
 }

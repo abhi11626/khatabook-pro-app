@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { db } from '../client';
 import type { UserRole } from '../../state/role';
 import type { WorkspaceId } from '../../constants/workspaces';
-import { getLocalToday } from '../../utils/date';
+import { getLocalToday, isFutureDate } from '../../utils/date';
 import { bumpDataVersion } from '../../state/data';
 
 export type TransactionType = 'earning' | 'expense';
@@ -20,6 +20,7 @@ export interface NewTransaction {
 const today = getLocalToday;
 
 export function addTransaction(input: NewTransaction): void {
+  if (isFutureDate(input.entryDate)) throw new Error('Future-dated entries are not allowed.');
   const now = new Date().toISOString();
   db.runSync(
     `INSERT INTO transactions (id, workspace_id, type, amount, payment_mode, category_tag, note, entry_date, created_by, created_by_role, created_at, updated_at)

@@ -1,11 +1,13 @@
-import { Tabs } from 'expo-router';
+import { TopTabs } from 'expo-router/js-top-tabs';
+import { Ionicons } from '@expo/vector-icons';
 
+const icons = { index: 'today-outline', shops: 'storefront-outline', gym: 'fitness-outline', house: 'home-outline', workers: 'people-outline' } as const;
 export default function TabsLayout() {
-  return <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: '#1E3A8A' }}>
-    <Tabs.Screen name="index" options={{ title: 'Today' }} />
-    <Tabs.Screen name="shops" options={{ title: 'Shops' }} />
-    <Tabs.Screen name="gym" options={{ title: 'Gym' }} />
-    <Tabs.Screen name="house" options={{ title: 'House' }} />
-    <Tabs.Screen name="workers" options={{ title: 'Workers' }} />
-  </Tabs>;
+  return <TopTabs tabBarPosition="bottom" screenOptions={({ route }) => ({ swipeEnabled: true, tabBarShowIcon: true, tabBarActiveTintColor: '#1E3A8A', tabBarInactiveTintColor: '#64748B', tabBarIndicatorStyle: { backgroundColor: '#1E3A8A', height: 3, top: 0 }, tabBarStyle: { backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: '#E2E8F0', height: 68 }, tabBarLabelStyle: { fontSize: 11, fontWeight: '800', textTransform: 'none' }, tabBarIcon: ({ color }) => <Ionicons name={icons[route.name as keyof typeof icons] ?? 'ellipse-outline'} size={20} color={String(color)} /> })}>
+    <TopTabs.Screen name="index" options={{ title: 'Today' }} />
+    <TopTabs.Screen name="shops" options={{ title: 'Shops' }} />
+    <TopTabs.Screen name="gym" options={{ title: 'Gym' }} />
+    <TopTabs.Screen name="house" options={{ title: 'House' }} />
+    <TopTabs.Screen name="workers" options={{ title: 'Workers' }} />
+  </TopTabs>;
 }

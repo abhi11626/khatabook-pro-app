@@ -15,6 +15,7 @@ export const useSyncStore = create<SyncState>((set) => ({ status: 'offline', pen
 const now = () => new Date().toISOString();
 const isUuid = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const localTables = [...PUSH_ORDER];
+let syncPaused = false;
 
 function pendingCount(): number { return localTables.reduce((total, table) => total + Number(db.getFirstSync<{ count: number }>(`SELECT COUNT(*) AS count FROM ${table} WHERE sync_status = 'pending'` )?.count ?? 0), 0); }
 function mapForRemote(row: Record<string, unknown>): Record<string, unknown> { const { sync_status: _syncStatus, ...remote } = row; if ('is_deleted' in remote) remote.is_deleted = remote.is_deleted === 1; if ('is_active' in remote) remote.is_active = remote.is_active === 1; return remote; }
@@ -50,6 +51,8 @@ async function pull(): Promise<void> {
     const response = await supabase.from(table).select('*').gt('updated_at', last).order('updated_at', { ascending: true }); if (response.error) throw response.error;
     for (const remote of (response.data ?? []) as Record<string, unknown>[]) {
       const localExisting = db.getFirstSync<{ updated_at: string }>(`SELECT updated_at FROM ${table} WHERE id = ?`, remote.id as string);
+      const pendingLocal = db.getFirstSync<{ sync_status: string; updated_at: string }>(`SELECT sync_status, updated_at FROM ${table} WHERE id = ?`, remote.id as string);
+      if (pendingLocal?.sync_status === 'pending' || pendingLocal?.sync_status === 'error') continue;
       if (localExisting?.updated_at && localExisting.updated_at >= String(remote.updated_at)) continue;
       const local = mapForLocal(remote); const columns = Object.keys(local); const values = columns.map((column) => local[column]);
       db.runSync(`INSERT OR REPLACE INTO ${table} (${columns.join(',')}) VALUES (${columns.map(() => '?').join(',')})`, ...(values as any[]));
@@ -59,6 +62,8 @@ async function pull(): Promise<void> {
   await AsyncStorage.setItem('khatab.last_pulled_at', newest);
   bumpDataVersion();
 }
-export async function syncNow(): Promise<void> { const net = await NetInfo.fetch(); const store = useSyncStore.getState(); store.set({ pendingCount: pendingCount(), status: net.isConnected ? 'syncing' : 'offline' }); if (!net.isConnected || !useRoleStore.getState().profile) return; try { await push(); await pull(); store.set({ status: 'synced', pendingCount: pendingCount() }); } catch { store.set({ status: 'offline', pendingCount: pendingCount() }); } }
+export function pauseSync(): void { syncPaused = true; }
+export function resumeSync(): void { syncPaused = false; void syncNow(); }
+export async function syncNow(): Promise<void> { if (syncPaused) return; const net = await NetInfo.fetch(); const store = useSyncStore.getState(); store.set({ pendingCount: pendingCount(), status: net.isConnected ? 'syncing' : 'offline' }); if (!net.isConnected || !useRoleStore.getState().profile) return; try { await push(); await pull(); store.set({ status: 'synced', pendingCount: pendingCount() }); } catch { store.set({ status: 'offline', pendingCount: pendingCount() }); } }
 export function startSyncEngine(): () => void { let active = true; const onNet = NetInfo.addEventListener((state) => { if (active && state.isConnected) void syncNow(); }); const onApp = (state: AppStateStatus) => { if (state === 'active') void syncNow(); }; const appSub = AppState.addEventListener('change', onApp); void syncNow(); return () => { active = false; onNet(); appSub.remove(); }; }
 export { isUuid };

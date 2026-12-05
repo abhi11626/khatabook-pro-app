@@ -1,19 +1,18 @@
 import '../db/client';
 import { Stack, useSegments } from 'expo-router';
-import { AppLockGate } from '../components/AppLockGate';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Redirect } from 'expo-router';
 import { useRoleStore } from '../state/role';
 import { startSyncEngine } from '../db/syncEngine';
+import { LaunchSplash } from '../components/LaunchSplash';
 
 export default function RootLayout() {
   const { profile, hydrated, hydrate } = useRoleStore();
   const segments = useSegments();
+  const [launching, setLaunching] = useState(true);
   useEffect(() => { void hydrate(); const stop = startSyncEngine(); return stop; }, [hydrate]);
-  if (!hydrated) return null;
-  if (!profile && String(segments[0]) !== 'login') return <Redirect href={'/login' as never} />;
   return (
-    <AppLockGate>
+    <>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="modal/quick-add" options={{ presentation: 'modal', title: 'Quick Add' }} />
@@ -24,6 +23,8 @@ export default function RootLayout() {
         <Stack.Screen name="modal/recycle-bin" options={{ presentation: 'modal', title: 'Recycle Bin' }} />
         <Stack.Screen name="modal/worker-settle" options={{ presentation: 'modal', title: 'Settle Salary' }} />
       </Stack>
-    </AppLockGate>
+      {launching || !hydrated ? <LaunchSplash onDone={() => setLaunching(false)} /> : null}
+      {!launching && hydrated && !profile && String(segments[0]) !== 'login' ? <Redirect href={'/login' as never} /> : null}
+    </>
   );
 }

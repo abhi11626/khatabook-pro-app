@@ -5,7 +5,7 @@ import { calculateMonthlySalary } from '../../utils/salaryCalculator';
 import type { UserRole } from '../../state/role';
 import type { WorkspaceId } from '../../constants/workspaces';
 import { bumpDataVersion } from '../../state/data';
-import { getLocalToday } from '../../utils/date';
+import { getLocalToday, isFutureDate } from '../../utils/date';
 
 export type AttendanceStatus = 'P' | 'H' | 'A';
 export type WorkerLedgerType = 'goods_cost' | 'advance_current' | 'advance_carry_forward';
@@ -37,6 +37,7 @@ export function createWorker(input: { name: string; phone?: string; baseMonthlyS
 }
 
 export function recordAttendance(input: { workerId: string; attendanceDate: string; status: AttendanceStatus; shopId?: WorkspaceId; role: UserRole }): void {
+  if (isFutureDate(input.attendanceDate)) throw new Error('Future-dated attendance is not allowed.');
   const { by, role, now } = audit(input.role);
   if (input.role === 'admin') {
     db.runSync(`DELETE FROM worker_attendance WHERE worker_id = ? AND attendance_date = ?`, input.workerId, input.attendanceDate);
@@ -46,6 +47,7 @@ export function recordAttendance(input: { workerId: string; attendanceDate: stri
 }
 
 export function addWorkerLedger(input: { workerId: string; entryType: WorkerLedgerType; amount: number; paymentMode?: 'cash' | 'online'; shopId?: WorkspaceId; itemNote?: string; entryDate: string; role: UserRole }): void {
+  if (isFutureDate(input.entryDate)) throw new Error('Future-dated entries are not allowed.');
   const { by, role, now } = audit(input.role);
   db.runSync(`INSERT INTO worker_ledger (id, worker_id, entry_type, amount, payment_mode, shop_id, item_note, entry_date, created_by, created_by_role, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, randomUUID(), input.workerId, input.entryType, input.amount, input.paymentMode ?? null, input.shopId ?? null, input.itemNote?.trim() || null, input.entryDate, by, role, now, now);
   bumpDataVersion();
