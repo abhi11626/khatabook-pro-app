@@ -2,11 +2,11 @@
   "expo": {
     "name": "KhataBook Pro",
     "slug": "khatabook-pro",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "khatabookpro",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "androidStatusBar": {
       "barStyle": "dark-content",
       "backgroundColor": "#F8FAFC"
