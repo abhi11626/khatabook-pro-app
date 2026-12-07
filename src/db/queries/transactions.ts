@@ -32,6 +32,23 @@ export function addTransaction(input: NewTransaction): void {
   bumpDataVersion();
 }
 
+export function getTransaction(id: string): Transaction | null {
+  return db.getFirstSync<Transaction>('SELECT * FROM transactions WHERE id = ?', id) ?? null;
+}
+
+export function updateTransaction(input: { id: string; amount: number; paymentMode: PaymentMode; categoryTag?: string; note?: string; entryDate: string; role: UserRole }): void {
+  if (input.role !== 'admin') throw new Error('Admin permission is required for this action.');
+  if (isFutureDate(input.entryDate)) throw new Error('Future-dated entries are not allowed.');
+  db.runSync(`UPDATE transactions SET amount = ?, payment_mode = ?, category_tag = ?, note = ?, entry_date = ?, updated_at = ?, sync_status = 'pending' WHERE id = ? AND is_deleted = 0`, input.amount, input.paymentMode, input.categoryTag?.trim() || null, input.note?.trim() || null, input.entryDate, new Date().toISOString(), input.id);
+  bumpDataVersion();
+}
+
+export function softDeleteTransaction(id: string, role: UserRole): void {
+  if (role !== 'admin') throw new Error('Admin permission is required for this action.');
+  db.runSync(`UPDATE transactions SET is_deleted = 1, updated_at = ?, sync_status = 'pending' WHERE id = ?`, new Date().toISOString(), id);
+  bumpDataVersion();
+}
+
 export function getTransactions(workspaceId?: WorkspaceId, entryDate = today()): Transaction[] {
   const rows = workspaceId
     ? db.getAllSync<Transaction>(`SELECT * FROM transactions WHERE workspace_id = ? AND entry_date = ? AND is_deleted = 0 ORDER BY created_at DESC`, workspaceId, entryDate)
@@ -60,4 +77,18 @@ export function getDateTotals(transactions: Transaction[]): Array<{ date: string
     byDate.set(row.entry_date, current);
   }
   return [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export interface MonthSummary { cash: number; online: number; expenses: number; net: number; }
+export function getMonthSummary(workspaceId: WorkspaceId, month = getLocalToday().slice(0, 7)): MonthSummary {
+  const row = db.getFirstSync<{ cash: number; online: number; expenses: number }>(`SELECT COALESCE(SUM(CASE WHEN type = 'earning' AND payment_mode = 'cash' THEN amount ELSE 0 END), 0) AS cash, COALESCE(SUM(CASE WHEN type = 'earning' AND payment_mode = 'online' THEN amount ELSE 0 END), 0) AS online, COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) AS expenses FROM transactions WHERE workspace_id = ? AND is_deleted = 0 AND entry_date LIKE ?`, workspaceId, `${month}%`);
+  const cash = Number(row?.cash ?? 0);
+  const online = Number(row?.online ?? 0);
+  const expenses = Number(row?.expenses ?? 0);
+  return { cash, online, expenses, net: cash + online - expenses };
+}
+export function getMonthlyCategoryBreakdown(workspaceId: WorkspaceId, month = getLocalToday().slice(0, 7)): Array<{ category: string; amount: number }> {
+  return db.getAllSync<{ category: string; amount: number }>(
+    `SELECT COALESCE(NULLIF(category_tag, ''), 'Other') AS category, SUM(amount) AS amount FROM transactions WHERE workspace_id = 'house_main' AND type = 'expense' AND entry_date >= ? AND entry_date <= ? AND is_deleted = 0 GROUP BY category ORDER BY amount DESC`, `${month}-01`, `${month}-31`,
+  );
 }

@@ -5,8 +5,22 @@ import { getLocalToday, shiftDate } from '../../utils/date';
 import { useAppStore } from '../../state/data';
 import { WorkspaceHeader } from '../../components/WorkspaceHeader';
 import { WORKSPACES } from '../../constants/workspaces';
-import { getTransactions } from '../../db/queries/transactions';
+import { getMonthSummary, getTransactions, type MonthSummary } from '../../db/queries/transactions';
 import { DailyRegisterTable } from '../../components/DailyRegisterTable';
+import { MonthSummaryStrip } from '../../components/SummaryCards';
 import { QuickAddButton } from '../../components/QuickAddButton';
-export default function GymScreen() { const [date, setDate] = useState(getLocalToday); const dataVersion = useAppStore((state) => state.dataVersion); const [rows, setRows] = useState(() => getTransactions('gym_alpha', date)); const reload = useCallback(() => setRows(getTransactions('gym_alpha', date)), [date]); useEffect(reload, [reload, dataVersion]); useFocusEffect(useCallback(() => { reload(); }, [reload])); return <View style={styles.page}><WorkspaceHeader title="Gym" color={WORKSPACES.gym_alpha.color} workspaceId="gym_alpha" /><View style={styles.dateRow}><Pressable onPress={() => setDate((value) => shiftDate(value, -1))}><Text style={styles.button}>&lt;</Text></Pressable><Text style={styles.date}>Date: {date}</Text><Pressable disabled={date >= getLocalToday()} onPress={() => setDate((value) => shiftDate(value, 1))}><Text style={[styles.button, date >= getLocalToday() && styles.disabled]}>&gt;</Text></Pressable></View><ScrollView><DailyRegisterTable transactions={rows} /></ScrollView><QuickAddButton entryDate={date} /></View>; }
-const styles = StyleSheet.create({ page: { flex: 1, backgroundColor: '#F8FAFC' }, dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, date: { padding: 16, color: '#475569' }, button: { padding: 16, fontSize: 24, fontWeight: '800' }, disabled: { opacity: 0.35 } });
+
+export default function GymScreen() {
+  const [date, setDate] = useState(getLocalToday);
+  const month = date.slice(0, 7);
+  const version = useAppStore((s) => s.dataVersion);
+  const [rows, setRows] = useState(() => getTransactions('gym_alpha', date));
+  const [summary, setSummary] = useState<MonthSummary>(() => getMonthSummary('gym_alpha', month));
+  const reload = useCallback(() => setRows(getTransactions('gym_alpha', date)), [date]);
+  useEffect(reload, [reload, version]);
+  useEffect(() => { setSummary(getMonthSummary('gym_alpha', month)); }, [version, month]);
+  useFocusEffect(useCallback(() => { reload(); }, [reload]));
+  return <View style={styles.page}><WorkspaceHeader title="Gym" color={WORKSPACES.gym_alpha.color} workspaceId="gym_alpha" /><DateNav date={date} setDate={setDate} /><ScrollView contentContainerStyle={styles.content}><DailyRegisterTable transactions={rows} /><MonthSummaryStrip summary={summary} /></ScrollView><QuickAddButton entryDate={date} /></View>;
+}
+function DateNav({ date, setDate }: { date: string; setDate: React.Dispatch<React.SetStateAction<string>> }) { return <View style={styles.dateRow}><Pressable style={({ pressed }) => [styles.nav, pressed && styles.pressed]} onPress={() => setDate((v) => shiftDate(v, -1))}><Text style={styles.button}>‹</Text></Pressable><Text style={styles.date}>Date: {date}</Text><Pressable disabled={date >= getLocalToday()} style={({ pressed }) => [styles.nav, date >= getLocalToday() && styles.disabled, pressed && styles.pressed]} onPress={() => setDate((v) => shiftDate(v, 1))}><Text style={styles.button}>›</Text></Pressable></View>; }
+const styles = StyleSheet.create({ page: { flex: 1, backgroundColor: '#F8FAFC' }, content: { paddingBottom: 24 }, dateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, nav: { padding: 8 }, date: { color: '#475569', fontWeight: '700' }, button: { paddingHorizontal: 10, fontSize: 26, fontWeight: '800' }, disabled: { opacity: 0.35 }, pressed: { opacity: 0.78, transform: [{ scale: 0.97 }] } });

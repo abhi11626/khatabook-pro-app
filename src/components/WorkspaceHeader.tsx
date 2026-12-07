@@ -1,26 +1,11 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { useRoleStore } from '../state/role';
+import { Ionicons } from '@expo/vector-icons';
+import { Pressable, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useRoleStore } from '../state/role';
 import type { WorkspaceId } from '../constants/workspaces';
 import { syncNow, useSyncStore } from '../db/syncEngine';
-
-export function WorkspaceHeader({ title, color, workspaceId }: { title: string; color: string; workspaceId?: WorkspaceId }) {
-  const profile = useRoleStore((state) => state.profile); const { status, pendingCount } = useSyncStore();
-  return (
-    <View style={[styles.container, { borderBottomColor: color }]}>
-      <View style={styles.topLine}><Text style={styles.title}>{title}</Text>{workspaceId ? <Pressable onPress={() => router.push({ pathname: '/modal/history-range', params: { workspaceId } })}><Text style={[styles.history, { color }]}>History</Text></Pressable> : null}</View>
-      <View style={styles.actions}><SyncStatusBadge status={status} pendingCount={pendingCount} /><Pressable onPress={() => void syncNow()}><Text style={[styles.history, { color }]}>↻</Text></Pressable><Pressable onPress={() => router.push('/modal/settings' as never)}><Text style={[styles.history, { color }]}>Settings</Text></Pressable></View>
-      <View style={[styles.pill, { backgroundColor: color }]}><Text style={styles.pillText}>{profile?.name ?? 'Offline'} [{profile?.badge_label ?? 'FM'}]</Text></View>
-    </View>
-  );
-}
-export function SyncStatusBadge({ status, pendingCount }: { status: 'synced' | 'syncing' | 'offline'; pendingCount: number }) { return <Text style={styles.sync}>{status === 'syncing' ? 'Syncing...' : status === 'offline' ? `Offline (${pendingCount} pending)` : 'Synced ✓'}</Text>; }
-
-const styles = StyleSheet.create({
-  container: { gap: 10, borderBottomWidth: 3, paddingHorizontal: 20, paddingVertical: 16, backgroundColor: '#FFFFFF' },
-  topLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontSize: 26, fontWeight: '800', color: '#0F172A' },
-  history: { fontWeight: '800' },
-  actions: { flexDirection: 'row', gap: 14, alignItems: 'center' }, sync: { color: '#475569', fontSize: 12, fontWeight: '700' }, pill: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
-  pillText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-});
+const tabSubtitles: Record<string, string> = { Today: 'Combined daily overview', Shops: 'Avantika Vastralaya & Sarees', Gym: 'Alpha Fitness Unisex Gym', House: 'Daily household expenses', Workers: 'Attendance, advances & 4-off payroll' };
+export function WorkspaceHeader({ title, color, workspaceId, subtitle }: { title: string; color: string; workspaceId?: WorkspaceId; subtitle?: string }) { const profile = useRoleStore((s) => s.profile); const { status, pendingCount } = useSyncStore(); const insets = useSafeAreaInsets(); const topPadding = Math.max(insets.top, StatusBar.currentHeight ?? 24) + 8; const resolvedSubtitle = tabSubtitles[title] ?? subtitle ?? 'Combined daily overview'; const icon = (name: 'calendar-outline' | 'search-outline' | 'settings-outline', action: () => void) => <Pressable accessibilityRole="button" onPress={action} style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]} android_ripple={{ color: 'rgba(15,23,42,0.1)' }}><Ionicons name={name} size={18} color="#334155" /></Pressable>; return <View style={[styles.container, { paddingTop: topPadding }]}><View style={styles.titleRow}><View style={styles.titleWrap}><View style={[styles.accent, { backgroundColor: color }]} /><View><Text style={styles.title}>{title}</Text><Text style={styles.subtitle}>{resolvedSubtitle}</Text></View></View><View style={styles.actions}>{workspaceId ? icon('calendar-outline', () => router.push({ pathname: '/modal/history-range', params: { workspaceId } })) : null}{icon('search-outline', () => {})}{icon('settings-outline', () => router.push('/modal/settings' as never))}</View></View><View style={styles.meta}><Text style={styles.sync}>{status === 'syncing' ? 'Syncing...' : status === 'offline' ? `Offline · ${pendingCount} pending` : 'Synced ✓'}</Text><Pressable onPress={() => void syncNow()}><Ionicons name="sync-outline" size={16} color={color} /></Pressable><View style={[styles.pill, { backgroundColor: color }]}><Text style={styles.pillText}>{profile?.name ?? 'Offline'} [{profile?.badge_label ?? 'FM'}]</Text></View></View></View>; }
+export function SyncStatusBadge({ status, pendingCount }: { status: 'synced' | 'syncing' | 'offline'; pendingCount: number }) { return <Text style={styles.sync}>{status === 'syncing' ? 'Syncing...' : status === 'offline' ? `Offline · ${pendingCount} pending` : 'Synced ✓'}</Text>; }
+const styles = StyleSheet.create({ container: { paddingHorizontal: 16, paddingBottom: 10, backgroundColor: '#FFF', borderBottomWidth: 1, borderBottomColor: '#E2E8F0' }, titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, titleWrap: { flexDirection: 'row', alignItems: 'center', flex: 1 }, accent: { width: 5, height: 34, borderRadius: 3, marginRight: 10 }, title: { fontSize: 22, fontWeight: '800', color: '#0F172A' }, subtitle: { marginTop: 2, fontSize: 13, color: '#64748B' }, actions: { flexDirection: 'row', gap: 8 }, iconButton: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#F1F5F9', borderWidth: 1, borderColor: '#CBD5E1', alignItems: 'center', justifyContent: 'center' }, pressed: { opacity: 0.78, transform: [{ scale: 0.97 }] }, meta: { marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }, sync: { fontSize: 11, color: '#64748B', fontWeight: '700' }, pill: { marginLeft: 'auto', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }, pillText: { color: '#FFF', fontSize: 11, fontWeight: '700' } });

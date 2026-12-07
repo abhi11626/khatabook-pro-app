@@ -1,4 +1,5 @@
-import { File, Paths } from 'expo-file-system';
+import { Alert } from 'react-native';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import type { WorkspaceId } from '../constants/workspaces';
@@ -7,7 +8,7 @@ import { WORKSPACES } from '../constants/workspaces';
 export interface StatementRow { date: string; cash: number; online: number; expenses: number; }
 export interface VendorExportEntry { date: string; type: 'purchase' | 'payment'; amount: number; paymentMode?: string | null; note?: string | null; }
 export interface SalarySlipData { workerName: string; month: string; baseSalary: number; totalOffs: number; unusedOffBonus: number; offDeduction: number; goodsCostTotal: number; currentMonthAdvance: number; carryForwardBefore: number; carryForwardDeducted: number; carryForwardAfter: number; finalPayout: number; paymentMode: string; }
-const money = (value: number) => `₹${value.toFixed(2)}`;
+const money = (value: number) => { const sign = value < 0 ? '-' : ''; return `${sign}₹${Math.abs(value).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`; };
 const esc = (value: unknown) => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const csv = (value: unknown) => { const text = String(value ?? ''); return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text; };
 const styles = `<style>body{font-family:Arial,sans-serif;color:#172033;padding:24px}h1{margin-bottom:4px}h2{color:#475569;font-size:16px}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #CBD5E1;padding:8px;text-align:right}th:first-child,td:first-child{text-align:left}th{background:#F1F5F9}.total{font-weight:bold;background:#E2E8F0}.summary{margin-top:18px;display:flex;gap:28px}.muted{color:#64748B}</style>`;
@@ -27,5 +28,41 @@ export function vendorPassbookHtml(vendorName: string, shopName: string, opening
 
 export function salarySlipHtml(data: SalarySlipData): string { const adjustment = data.unusedOffBonus > 0 ? `<tr><td>Unused Off Bonus (+₹)</td><td>${money(data.unusedOffBonus)}</td></tr>` : data.offDeduction > 0 ? `<tr><td>Excess Off Deduction (-₹)</td><td>-${money(data.offDeduction)}</td></tr>` : '<tr><td>Off adjustment</td><td>₹0.00</td></tr>'; return `${styles}<h1>Salary Slip</h1><h2>${esc(data.workerName)} · ${esc(data.month)}</h2>${table(['Component', 'Amount'], [['Base salary', money(data.baseSalary)], ['Total offs', data.totalOffs.toFixed(1)], ...[], ['Unused Off Bonus (+₹)', data.unusedOffBonus > 0 ? money(data.unusedOffBonus) : '₹0.00'], ['Excess Off Deduction (-₹)', data.offDeduction > 0 ? `-${money(data.offDeduction)}` : '₹0.00'], ['Shop goods (cost price)', `-${money(data.goodsCostTotal)}`], ['Current-month advance', `-${money(data.currentMonthAdvance)}`], ['Carry-forward before', money(data.carryForwardBefore)], ['Carry-forward deducted', `-${money(data.carryForwardDeducted)}`], ['Carry-forward remaining', money(data.carryForwardAfter)], ['Final payout', `<b>${money(data.finalPayout)}</b>`], ['Payment mode', esc(data.paymentMode)]])}`.replace('<tr><td>Unused Off Bonus (+₹)</td><td>₹0.00</td></tr><tr><td>Excess Off Deduction (-₹)</td><td>₹0.00</td></tr>', adjustment);
 }
-export async function sharePdf(html: string, dialogTitle: string): Promise<void> { const result = await Print.printToFileAsync({ html }); if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(result.uri, { mimeType: 'application/pdf', dialogTitle, UTI: 'com.adobe.pdf' }); }
-export async function shareCsv(content: string, fileName: string): Promise<void> { const file = new File(Paths.cache, fileName); await file.write(content); if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle: `Export ${fileName}` }); }
+const safeFileName = (name: string, extension: '.pdf' | '.csv'): string => {
+  const sanitized = name.replace(/[\s/:]+/g, '_').replace(/[^a-zA-Z0-9_.-]/g, '_');
+  return sanitized.toLowerCase().endsWith(extension) ? sanitized : `${sanitized}${extension}`;
+};
+const shareDirectory = (): string => {
+  const baseDir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory;
+  if (!baseDir) throw new Error('No writable app storage directory is available.');
+  return baseDir.endsWith('/') ? baseDir : `${baseDir}/`;
+};
+
+export async function sharePdf(html: string, fileName: string): Promise<void> {
+  const { uri, base64 } = await Print.printToFileAsync({ html, base64: true });
+  const targetUri = `${shareDirectory()}${safeFileName(fileName, '.pdf')}`;
+  if (base64) {
+    await FileSystem.writeAsStringAsync(targetUri, base64, { encoding: FileSystem.EncodingType.Base64 });
+  } else {
+    await FileSystem.copyAsync({ from: uri, to: targetUri });
+  }
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
+  await Sharing.shareAsync(targetUri, { mimeType: 'application/pdf', UTI: '.pdf', dialogTitle: 'Share PDF' });
+}
+
+export async function downloadPdfToDevice(html: string, fileName: string): Promise<void> {
+  const { base64 } = await Print.printToFileAsync({ html, base64: true });
+  if (!base64) throw new Error('PDF data was not generated.');
+  const permission = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+  if (!permission.granted) throw new Error('Folder permission was not granted.');
+  const fileUri = await FileSystem.StorageAccessFramework.createFileAsync(permission.directoryUri, safeFileName(fileName, '.pdf'), 'application/pdf');
+  await FileSystem.writeAsStringAsync(fileUri, base64, { encoding: FileSystem.EncodingType.Base64 });
+  Alert.alert('Downloaded', 'PDF saved to your device folder.');
+}
+
+export async function shareCsv(content: string, fileName: string): Promise<void> {
+  const targetUri = `${shareDirectory()}${safeFileName(fileName, '.csv')}`;
+  await FileSystem.writeAsStringAsync(targetUri, content, { encoding: FileSystem.EncodingType.UTF8 });
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device.');
+  await Sharing.shareAsync(targetUri, { mimeType: 'text/csv', dialogTitle: 'Share CSV' });
+}

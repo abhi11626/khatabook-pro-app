@@ -19,6 +19,9 @@ export function getVendors(shopId: WorkspaceId): Vendor[] {
     FROM vendors v LEFT JOIN vendor_ledger l ON l.vendor_id = v.id AND l.is_deleted = 0
     WHERE v.is_deleted = 0 AND (v.shop_id = ? OR v.shop_id = 'both') GROUP BY v.id ORDER BY v.name COLLATE NOCASE`, shopId);
 }
+export function getTotalPendingVendorDues(): number {
+  return Number(db.getFirstSync<{ total: number }>(`SELECT COALESCE(SUM(v.opening_due + COALESCE((SELECT SUM(CASE WHEN entry_type = 'purchase' THEN amount WHEN entry_type = 'payment' THEN -amount ELSE 0 END) FROM vendor_ledger WHERE vendor_id = v.id AND is_deleted = 0), 0)), 0) AS total FROM vendors v WHERE v.is_deleted = 0 AND v.shop_id IN ('shop_vastralaya', 'shop_sarees', 'both')`)?.total ?? 0);
+}
 
 export function getVendor(vendorId: string): Vendor | null {
   return db.getFirstSync<Vendor>(`SELECT v.id, v.shop_id, v.name, v.phone, v.opening_due,
