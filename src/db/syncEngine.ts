@@ -183,7 +183,11 @@ async function push(): Promise<void> {
             ) as unknown as Promise<{ error: unknown }>);
 
           if (!retry.error) {
-            const syncedRow = { ...row, id: existingId, sync_status: "synced" };
+            const syncedRow: Record<string, unknown> = {
+              ...row,
+              id: existingId,
+              sync_status: "synced",
+            };
             const cols = Object.keys(syncedRow);
             const vals = cols.map((c) => syncedRow[c]);
             db.withTransactionSync(() => {
