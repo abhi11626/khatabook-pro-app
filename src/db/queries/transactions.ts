@@ -19,17 +19,28 @@ export interface NewTransaction {
 
 const today = getLocalToday;
 
-export function addTransaction(input: NewTransaction): void {
-  if (isFutureDate(input.entryDate)) throw new Error('Future-dated entries are not allowed.');
-  const now = new Date().toISOString();
-  db.runSync(
-    `INSERT INTO transactions (id, workspace_id, type, amount, payment_mode, category_tag, note, entry_date, created_by, created_by_role, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    randomUUID(), input.workspaceId, input.type, input.amount, input.paymentMode,
-    input.categoryTag ?? null, input.note?.trim() || null, input.entryDate, input.createdByRole === 'admin' ? 'Me' : 'FM',
-    input.createdByRole, now, now,
-  );
+export function addTransactions(inputs: NewTransaction[]): void {
+  if (inputs.some((input) => isFutureDate(input.entryDate))) {
+    throw new Error('Future-dated entries are not allowed.');
+  }
+
+  db.withTransactionSync(() => {
+    for (const input of inputs) {
+      const now = new Date().toISOString();
+      db.runSync(
+        `INSERT INTO transactions (id, workspace_id, type, amount, payment_mode, category_tag, note, entry_date, created_by, created_by_role, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        randomUUID(), input.workspaceId, input.type, input.amount, input.paymentMode,
+        input.categoryTag ?? null, input.note?.trim() || null, input.entryDate, input.createdByRole === 'admin' ? 'Me' : 'FM',
+        input.createdByRole, now, now,
+      );
+    }
+  });
   bumpDataVersion();
+}
+
+export function addTransaction(input: NewTransaction): void {
+  addTransactions([input]);
 }
 
 export function getTransaction(id: string): Transaction | null {

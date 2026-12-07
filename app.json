@@ -13,6 +13,7 @@
     },
     "android": {
       "package": "com.avantika.khatabookpro",
+      "versionCode": 2,
       "permissions": [
         "CAMERA",
         "READ_MEDIA_IMAGES",
@@ -37,7 +38,9 @@
           "imageWidth": 160
         }
       ],
-      "expo-sharing"
+      "expo-sharing",
+      "expo-local-authentication",
+      "expo-image-picker"
     ],
     "experiments": {
       "typedRoutes": true,

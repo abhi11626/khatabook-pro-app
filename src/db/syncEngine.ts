@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import NetInfo from "@react-native-community/netinfo";
 import { AppState, AppStateStatus } from "react-native";
+import { File } from "expo-file-system";
 import { create } from "zustand";
 import { supabase } from "../lib/supabase";
 import { bumpDataVersion } from "../state/data";
@@ -96,20 +97,24 @@ async function uploadBill(
 ): Promise<Record<string, unknown>> {
   const uri = row.bill_photo_uri;
   if (typeof uri !== "string" || !uri.startsWith("file://")) return row;
-  const response = await fetch(uri);
-  const bytes = await response.arrayBuffer();
-  const path = `${userId}/${String(row.id)}.jpg`;
-  const result = await supabase.storage
-    .from("vendor-bills")
-    .upload(path, bytes, { contentType: "image/jpeg", upsert: true });
-  if (result.error) throw result.error;
-  db.runSync(
-    "UPDATE vendor_ledger SET bill_photo_uri = ?, updated_at = ? WHERE id = ?",
-    path,
-    now(),
-    row.id as string,
-  );
-  return { ...row, bill_photo_uri: path };
+  try {
+    const bytes = await new File(uri).arrayBuffer();
+    const path = `${userId}/${String(row.id)}.jpg`;
+    const result = await supabase.storage
+      .from("vendor-bills")
+      .upload(path, bytes, { contentType: "image/jpeg", upsert: true });
+    if (result.error) throw result.error;
+    db.runSync(
+      "UPDATE vendor_ledger SET bill_photo_uri = ?, updated_at = ? WHERE id = ?",
+      path,
+      now(),
+      row.id as string,
+    );
+    return { ...row, bill_photo_uri: path };
+  } catch (error) {
+    console.error("[vendor-bills upload failed]", error);
+    throw error;
+  }
 }
 async function remapLegacyCreators(
   userId: string,
